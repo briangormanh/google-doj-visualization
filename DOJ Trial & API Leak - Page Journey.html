@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Life of a Search Result — A Page's Journey Through Google</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,400;1,9..144,600;1,9..144,700&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F4EFE6;
+    --paper-deep: #EBE4D2;
+    --paper-shadow: #D9D0B8;
+    --ink: #14171B;
+    --ink-soft: #3A3F47;
+    --ink-muted: #6B6F75;
+    --rule: #BFB69E;
+    --rule-soft: #D5CCB5;
+    --navy: #1B2845;
+    --navy-deep: #0D1730;
+    --teal: #0E7C7B;
+    --teal-deep: #08494A;
+    --teal-glow: rgba(14, 124, 123, 0.15);
+    --crimson: #A8201A;
+    --crimson-soft: #C44A45;
+    --gold: #B58A2D;
+    --gold-soft: #D8B45F;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--paper);
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.08 0 0 0 0 0.08 0 0 0 0.4 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+
+  .scroll-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: var(--navy);
+    width: 0%;
+    z-index: 100;
+    transition: width 0.1s linear;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    font-variation-settings: "opsz" 144;
+  }
+
+  .mono, code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.92em;
+    letter-spacing: -0.01em;
+  }
+
+  .kicker {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+
+  .container {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 56px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ============ MASTHEAD ============ */
+  .masthead {
+    padding: 80px 0 64px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .masthead-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 56px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .masthead-meta .logo-mark {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-style: italic;
+    font-size: 18px;
+    color: var(--navy);
+  }
+
+  .masthead-meta .meta-right {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .masthead h1 {
+    font-size: clamp(56px, 8.5vw, 140px);
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    margin: 24px 0 28px;
+  }
+
+  .masthead h1 .italic-emph {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--teal);
+  }
+
+  .masthead .standfirst {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(20px, 1.5vw, 24px);
+    line-height: 1.45;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--ink-soft);
+    max-width: 880px;
+    margin-bottom: 48px;
+  }
+
+  /* The example case display */
+  .case-display {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 32px;
+    padding: 32px 0 8px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .case-item .kicker {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .case-item .value {
+    font-family: 'Fraunces', serif;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+
+  .case-item .value-mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--teal-deep);
+    font-weight: 500;
+  }
+
+  /* ============ ACT INTRO ============ */
+  .acts-overview {
+    padding: 88px 0 64px;
+  }
+
+  .acts-overview .lede {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 900px;
+    margin-bottom: 56px;
+  }
+
+  .acts-overview .lede em {
+    font-style: italic;
+    color: var(--teal);
+  }
+
+  .acts-overview .lede strong {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .acts-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    border-top: 2px solid var(--ink);
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .act-card {
+    padding: 32px 28px;
+    border-right: 1px solid var(--rule);
+    position: relative;
+  }
+
+  .act-card:last-child { border-right: none; }
+
+  .act-card .act-num {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-style: italic;
+    font-size: 56px;
+    color: var(--crimson);
+    line-height: 0.9;
+    margin-bottom: 4px;
+  }
+
+  .act-card .act-name {
+    font-family: 'Fraunces', serif;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    margin-bottom: 8px;
+  }
+
+  .act-card .act-desc {
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    margin-bottom: 16px;
+  }
+
+  .act-card .act-stages {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* ============ ACT HEADERS ============ */
+  .act-header {
+    padding: 88px 0 0;
+  }
+
+  .act-header-inner {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 32px;
+    align-items: end;
+    padding-bottom: 24px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .act-header-num {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-style: italic;
+    font-size: 120px;
+    color: var(--crimson);
+    line-height: 0.85;
+  }
+
+  .act-header-title h2 {
+    font-size: clamp(48px, 6vw, 84px);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    margin-bottom: 10px;
+  }
+
+  .act-header-title .kicker {
+    display: block;
+    margin-bottom: 14px;
+  }
+
+  .act-header-title .act-blurb {
+    font-family: 'Fraunces', serif;
+    font-size: 19px;
+    font-style: italic;
+    color: var(--ink-soft);
+    margin-top: 16px;
+    max-width: 720px;
+  }
+
+  /* ============ STAGES ============ */
+  .stages {
+    padding: 64px 0 96px;
+    position: relative;
+  }
+
+  /* Spine */
+  .spine-container {
+    position: relative;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 56px;
+  }
+
+  .spine {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--ink);
+    transform: translateX(-50%);
+    z-index: 1;
+  }
+
+  .stage {
+    position: relative;
+    padding: 64px 0;
+    z-index: 2;
+  }
+
+  .stage-inner {
+    display: grid;
+    grid-template-columns: 1fr 80px 1fr;
+    gap: 32px;
+    align-items: stretch;
+  }
+
+  .stage-page-side {
+    text-align: right;
+  }
+
+  .stage-detail-side {
+    text-align: left;
+  }
+
+  /* Center node */
+  .stage-node {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    position: relative;
+  }
+
+  .stage-node-circle {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: 22px;
+    font-style: italic;
+    color: var(--ink);
+    position: relative;
+    z-index: 3;
+    transition: all 0.4s ease;
+  }
+
+  .stage.visible .stage-node-circle {
+    background: var(--navy);
+    color: var(--paper);
+  }
+
+  .stage-node-label {
+    margin-top: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* For alternating layout: even stages flip sides */
+  .stage:nth-child(even) .stage-page-side {
+    grid-column: 3;
+    text-align: left;
+    order: 2;
+  }
+
+  .stage:nth-child(even) .stage-detail-side {
+    grid-column: 1;
+    text-align: right;
+    order: 1;
+  }
+
+  .stage:nth-child(even) .stage-page-card {
+    margin-left: 0;
+    margin-right: auto;
+  }
+
+  /* PAGE CARD — the recurring element */
+  .stage-page-card {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    padding: 20px 22px;
+    max-width: 420px;
+    margin-left: auto;
+    box-shadow: 6px 6px 0 var(--paper-shadow);
+    text-align: left;
+    transition: all 0.4s ease;
+  }
+
+  .stage.visible .stage-page-card {
+    transform: translateY(0);
+  }
+
+  .page-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+
+  .page-card-status {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 3px 8px;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 2px;
+  }
+
+  .page-card-status.crawled { background: var(--gold); }
+  .page-card-status.indexed { background: var(--teal); }
+  .page-card-status.candidate { background: var(--navy); }
+  .page-card-status.scored { background: var(--navy); }
+  .page-card-status.boosted { background: var(--teal-deep); }
+  .page-card-status.live { background: var(--crimson); }
+  .page-card-status.feedback { background: var(--gold); color: var(--ink); }
+
+  .page-card-step {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--ink-muted);
+  }
+
+  .page-card-url {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--teal-deep);
+    margin-bottom: 6px;
+    font-weight: 500;
+    word-break: break-all;
+  }
+
+  .page-card-title {
+    font-family: 'Fraunces', serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--navy);
+    line-height: 1.3;
+    margin-bottom: 14px;
+  }
+
+  .page-card-section {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--rule-soft);
+  }
+
+  .page-card-section:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .page-card-section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+
+  .signal-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    padding: 3px 0;
+    color: var(--ink-soft);
+  }
+
+  .signal-row .attr {
+    color: var(--navy);
+    font-weight: 500;
+  }
+
+  .signal-row .val {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .signal-row.new {
+    background: var(--teal-glow);
+    padding: 3px 6px;
+    margin: 0 -6px;
+    border-radius: 2px;
+  }
+
+  .signal-row.boost .val { color: var(--teal-deep); }
+  .signal-row.demote .val { color: var(--crimson); }
+  .signal-row.good .val { color: var(--teal-deep); }
+  .signal-row.bad .val { color: var(--crimson); }
+
+  .rank-callout {
+    text-align: center;
+    padding: 12px 0 4px;
+    margin-top: 8px;
+    border-top: 2px solid var(--ink);
+  }
+
+  .rank-callout .rank-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin-bottom: 4px;
+  }
+
+  .rank-callout .rank-value {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: 32px;
+    color: var(--navy);
+    font-style: italic;
+    line-height: 1;
+  }
+
+  .rank-callout .rank-value.final {
+    color: var(--crimson);
+  }
+
+  .rank-callout .rank-change {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--teal-deep);
+    font-weight: 600;
+    margin-top: 4px;
+  }
+
+  /* DETAIL SIDE */
+  .stage-detail-card {
+    padding: 8px 0;
+    max-width: 460px;
+    margin-right: auto;
+  }
+
+  .stage:nth-child(even) .stage-detail-card {
+    margin-right: 0;
+    margin-left: auto;
+  }
+
+  .stage-stage-num {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-style: italic;
+    font-size: 56px;
+    line-height: 0.9;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+
+  .stage-title {
+    font-family: 'Fraunces', serif;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+    margin-bottom: 8px;
+  }
+
+  .stage-system {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--teal);
+    font-weight: 500;
+    margin-bottom: 18px;
+  }
+
+  .stage-narrative {
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    font-style: italic;
+    line-height: 1.45;
+    color: var(--ink);
+    margin-bottom: 20px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .stage-detail {
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    margin-bottom: 18px;
+  }
+
+  .stage-signals-applied {
+    background: var(--paper-deep);
+    border-left: 3px solid var(--teal);
+    padding: 14px 18px;
+    margin-bottom: 14px;
+  }
+
+  .stage-signals-applied .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--teal-deep);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+
+  .stage-signals-applied ul {
+    list-style: none;
+  }
+
+  .stage-signals-applied li {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    padding: 3px 0;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .stage-signals-applied li::before {
+    content: "→ ";
+    color: var(--teal);
+    font-weight: 700;
+  }
+
+  .stage-why {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 15px;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    border-top: 1px dashed var(--rule);
+    padding-top: 14px;
+  }
+
+  .stage-why strong {
+    font-weight: 700;
+    color: var(--ink);
+    font-style: normal;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+
+  /* Act dividers */
+  .act-wrap {
+    padding-bottom: 32px;
+  }
+
+  /* ============ FEEDBACK LOOP CALLOUT ============ */
+  .feedback-loop {
+    margin: 64px 0;
+    padding: 56px 48px;
+    background: var(--ink);
+    color: var(--paper);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .feedback-loop::before {
+    content: "↺";
+    position: absolute;
+    right: -40px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Fraunces', serif;
+    font-size: 360px;
+    color: var(--gold);
+    opacity: 0.08;
+    font-weight: 900;
+    line-height: 0.9;
+  }
+
+  .feedback-loop .kicker {
+    color: var(--gold-soft);
+    margin-bottom: 20px;
+    display: block;
+  }
+
+  .feedback-loop h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 40px;
+    color: var(--paper);
+    margin-bottom: 20px;
+    letter-spacing: -0.025em;
+  }
+
+  .feedback-loop h3 em {
+    color: var(--gold-soft);
+    font-style: italic;
+  }
+
+  .feedback-loop p {
+    font-family: 'Fraunces', serif;
+    font-size: 19px;
+    line-height: 1.5;
+    color: rgba(244, 239, 230, 0.85);
+    max-width: 760px;
+  }
+
+  /* ============ TAKEAWAY ============ */
+  .takeaway {
+    background: var(--navy);
+    color: var(--paper);
+    padding: 120px 0;
+    margin-top: 64px;
+  }
+
+  .takeaway .kicker {
+    color: var(--gold-soft);
+    margin-bottom: 24px;
+    display: block;
+  }
+
+  .takeaway-quote {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(28px, 4vw, 48px);
+    line-height: 1.2;
+    font-weight: 400;
+    color: var(--paper);
+    letter-spacing: -0.025em;
+    margin-bottom: 48px;
+    max-width: 1100px;
+  }
+
+  .takeaway-quote em {
+    font-style: italic;
+    color: var(--gold-soft);
+  }
+
+  .takeaway-lessons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    padding-top: 40px;
+    border-top: 1px solid rgba(244, 239, 230, 0.15);
+  }
+
+  .lesson {
+    border-left: 2px solid var(--gold-soft);
+    padding-left: 20px;
+  }
+
+  .lesson-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold-soft);
+    margin-bottom: 8px;
+  }
+
+  .lesson-text {
+    font-family: 'Fraunces', serif;
+    font-size: 17px;
+    line-height: 1.4;
+    color: var(--paper);
+  }
+
+  /* Footer */
+  footer {
+    padding: 48px 0;
+    border-top: 2px solid var(--ink);
+  }
+
+  .footer-grid {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .footer-mark {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-style: italic;
+    font-size: 18px;
+    color: var(--navy);
+  }
+
+  .footer-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  /* Reveal */
+  .reveal {
+    opacity: 0;
+    transform: translateY(32px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ============ PRINT STYLES (for PDF export) ============ */
+  @media print {
+    @page {
+      size: 13in 18in;
+      margin: 0.6in;
+    }
+
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    html, body { background: var(--paper) !important; }
+
+    body::before { display: none !important; }
+
+    .scroll-progress { display: none !important; }
+
+    .reveal,
+    .reveal.visible {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    .stage .stage-node-circle {
+      background: var(--navy) !important;
+      color: var(--paper) !important;
+    }
+
+    .stage,
+    .act-header,
+    .feedback-loop,
+    .takeaway,
+    .acts-overview,
+    .masthead {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .act-wrap { break-before: page; page-break-before: page; }
+
+    .masthead { break-before: avoid; page-break-before: avoid; }
+
+    .stage-page-card {
+      box-shadow: 4px 4px 0 var(--paper-shadow) !important;
+    }
+
+    /* Force columns side-by-side in print regardless of width */
+    .stage-inner {
+      grid-template-columns: 1fr 80px 1fr !important;
+    }
+    .stage-node {
+      grid-column: 2 !important;
+      flex-direction: column !important;
+    }
+    .stage-node-label {
+      margin-top: 14px !important;
+      text-align: center !important;
+    }
+
+    .spine { display: block !important; }
+  }
+
+  /* Responsive */
+  @media (max-width: 1100px) {
+    .container, .spine-container { padding: 0 28px; }
+    .acts-grid { grid-template-columns: 1fr; }
+    .act-card { border-right: none; border-bottom: 1px solid var(--rule); }
+    .act-card:last-child { border-bottom: none; }
+    .stage-inner { grid-template-columns: 1fr; gap: 24px; }
+    .stage-node { grid-column: 1; flex-direction: row; gap: 16px; justify-content: flex-start; }
+    .stage-node-label { margin-top: 0; text-align: left; }
+    .stage-page-card, .stage-detail-card { margin: 0; max-width: 100%; }
+    .stage:nth-child(even) .stage-page-side { grid-column: 1; text-align: left; order: 0; }
+    .stage:nth-child(even) .stage-detail-side { grid-column: 1; text-align: left; order: 0; }
+    .spine { display: none; }
+    .stage-page-card { box-shadow: 4px 4px 0 var(--paper-shadow); }
+    .case-display { grid-template-columns: 1fr; gap: 16px; }
+    .act-header-inner { grid-template-columns: 80px 1fr; }
+    .act-header-num { font-size: 64px; }
+    .takeaway-lessons { grid-template-columns: 1fr; }
+    .feedback-loop { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="scroll-progress" id="scrollProgress"></div>
+
+<!-- ============ MASTHEAD ============ -->
+<header class="masthead">
+  <div class="container">
+    <div class="masthead-meta">
+      <div class="logo-mark">Sixth City Marketing</div>
+      <div class="meta-right">Internal · Lesson 2.1 · Page Journey</div>
+    </div>
+
+    <div class="kicker">A Pipeline Walkthrough</div>
+    <h1>The Life of a <span class="italic-emph">Search&nbsp;Result.</span></h1>
+    <p class="standfirst">
+      Follow one page — a Cleveland plumbing service page — through every stage of Google's actual ranking
+      pipeline, as revealed by the DOJ antitrust trial and the May 2024 API leak. From the moment Googlebot
+      finds it to the moment a user clicks.
+    </p>
+
+    <div class="case-display">
+      <div class="case-item">
+        <span class="kicker">Following</span>
+        <span class="value-mono">clevelandplumbingco.com<br>/water-heater-repair-cleveland</span>
+      </div>
+      <div class="case-item">
+        <span class="kicker">The Query</span>
+        <span class="value">"water heater repair cleveland"</span>
+      </div>
+      <div class="case-item">
+        <span class="kicker">Stages Ahead</span>
+        <span class="value">11 stages, 3 acts</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ ACTS OVERVIEW ============ -->
+<section class="acts-overview">
+  <div class="container">
+    <p class="lede">
+      A page's journey through Google happens in <em>three acts</em>. <strong>Ingestion</strong> happens
+      offline — long before any user types a query. <strong>Serving</strong> happens at query time, in
+      milliseconds. And <strong>Feedback</strong> is what loops user behavior back into the system so the next
+      query benefits from what happened today.
+    </p>
+
+    <div class="acts-grid">
+      <div class="act-card reveal">
+        <div class="act-num">I</div>
+        <div class="act-name">Ingestion</div>
+        <p class="act-desc">Offline. The page is discovered, parsed, quality-graded, and indexed with a full
+          payload of computed signals.</p>
+        <div class="act-stages">STAGES 01 — 05</div>
+      </div>
+      <div class="act-card reveal">
+        <div class="act-num">II</div>
+        <div class="act-name">Serving</div>
+        <p class="act-desc">At query time. The page is retrieved, scored, re-ranked by NavBoost, adjusted by
+          Twiddlers, and rendered into the SERP.</p>
+        <div class="act-stages">STAGES 06 — 10</div>
+      </div>
+      <div class="act-card reveal">
+        <div class="act-num">III</div>
+        <div class="act-name">Feedback</div>
+        <p class="act-desc">Post-click. User behavior is captured and looped back to NavBoost, influencing the
+          next query's outcome. The system learns.</p>
+        <div class="act-stages">STAGE 11</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================
+     ACT I — INGESTION
+     ==================================================== -->
+<div class="act-wrap">
+  <div class="act-header">
+    <div class="container">
+      <div class="act-header-inner reveal">
+        <div class="act-header-num">I</div>
+        <div class="act-header-title">
+          <span class="kicker">Act One</span>
+          <h2>Ingestion.</h2>
+          <p class="act-blurb">Offline. The page enters Google's world. By the end of this act, it has a complete
+            quality fingerprint — before any user has searched for anything.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="stages">
+    <div class="spine-container">
+      <div class="spine"></div>
+
+      <!-- STAGE 01: DISCOVERY -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status crawled">Crawled</div>
+                <div class="page-card-step">01 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Discovery Status</div>
+                <div class="signal-row new"><span class="attr">found_via</span><span class="val">sitemap</span></div>
+                <div class="signal-row new"><span class="attr">fetch_status</span><span class="val">200 OK</span></div>
+                <div class="signal-row new"><span class="attr">render_status</span><span class="val">complete</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">01</div>
+            <div class="stage-node-label">Discovery</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">01</div>
+              <h3 class="stage-title">Googlebot finds the URL.</h3>
+              <div class="stage-system">SYSTEM · Crawler + Renderer</div>
+              <p class="stage-narrative">"A URL appears in the sitemap. Googlebot queues it, fetches the HTML,
+                and renders the JavaScript."</p>
+              <p class="stage-detail">Before any ranking happens, the URL has to exist in Google's index.
+                Discovery comes from sitemaps, internal links, external links, and direct URL submission. The
+                crawler fetches, the renderer executes JS (mobile-first), and the resulting DOM is what gets
+                indexed.</p>
+              <div class="stage-signals-applied">
+                <div class="label">What happens here</div>
+                <ul>
+                  <li>URL added to the crawl queue</li>
+                  <li>HTML fetched, JS rendered mobile-first</li>
+                  <li>Robots, canonical, hreflang signals read</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> If discovery fails — blocked by robots,
+                noindex, render error — the page never enters the pipeline. Nothing else here happens.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 02: PARSING -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status crawled">Parsed</div>
+                <div class="page-card-step">02 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-title">Emergency Water Heater Repair in Cleveland | Same-Day Service</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Page Structure</div>
+                <div class="signal-row new"><span class="attr">word_count</span><span class="val">1,420</span></div>
+                <div class="signal-row new"><span class="attr">shortDocument</span><span class="val good">false</span></div>
+                <div class="signal-row new"><span class="attr">topicEmbedding</span><span class="val">computed</span></div>
+                <div class="signal-row new"><span class="attr">isAuthor</span><span class="val good">true</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">02</div>
+            <div class="stage-node-label">Parsing</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">02</div>
+              <h3 class="stage-title">The page is broken down.</h3>
+              <div class="stage-system">SYSTEM · Indexer / Parser</div>
+              <p class="stage-narrative">"Title, headings, body, images, links, author info, schema — everything
+                structural gets extracted and turned into features."</p>
+              <p class="stage-detail">The indexer reads the rendered DOM and pulls out everything that matters
+                for downstream scoring. This is also where structural quality flags fire — page length,
+                heading hierarchy, schema validation, author detection.</p>
+              <div class="stage-signals-applied">
+                <div class="label">Signals computed</div>
+                <ul>
+                  <li>shortDocument flag (length threshold check)</li>
+                  <li>topicEmbedding (semantic vector of the page)</li>
+                  <li>isAuthor (entity detection from byline + schema)</li>
+                  <li>Word count, heading structure, link count</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> Structural sloppiness — missing schema, no
+                byline, thin word count — triggers flags that stick with the page through every later stage.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 03: QUALITY GRADING -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status crawled">Quality Graded</div>
+                <div class="page-card-step">03 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Content Quality Scores</div>
+                <div class="signal-row new"><span class="attr">contentEffort</span><span class="val good">7.2 / 10</span></div>
+                <div class="signal-row new"><span class="attr">OriginalContentScore</span><span class="val good">0.84</span></div>
+                <div class="signal-row new"><span class="attr">pageQuality</span><span class="val good">high</span></div>
+                <div class="signal-row new"><span class="attr">authorVectors</span><span class="val">populated</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">03</div>
+            <div class="stage-node-label">Quality<br>Grading</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">03</div>
+              <h3 class="stage-title">An LLM grades the content.</h3>
+              <div class="stage-system">SYSTEM · contentEffort scorer + Helpful Content System</div>
+              <p class="stage-narrative">"A large language model scores the page on four dimensions: multimedia,
+                originality, structure, and difficulty of replication."</p>
+              <p class="stage-detail">This is the modern quality stack. The LLM looks at unique images vs. stock
+                photos, original data vs. synthesized takes, depth and citations vs. surface coverage, and
+                whether a competent freelancer could reproduce it in 30 minutes. Our example page wins on
+                original photography and a named expert byline.</p>
+              <div class="stage-signals-applied">
+                <div class="label">Signals computed</div>
+                <ul>
+                  <li>contentEffort — LLM-graded effort score</li>
+                  <li>OriginalContentScore — uniqueness measure</li>
+                  <li>pageQuality / pageQuality2 — composite quality</li>
+                  <li>authorVectors — author entity vector</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> Quality is no longer subjective. It's
+                modeled. Thin AI-generated content gets caught here, before it ever sees a SERP.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 04: SITE-LEVEL INHERITANCE -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status crawled">Inherited</div>
+                <div class="page-card-step">04 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Sitewide Signals (Inherited)</div>
+                <div class="signal-row new"><span class="attr">siteAuthority</span><span class="val good">58 / 100</span></div>
+                <div class="signal-row new"><span class="attr">siteFocusScore</span><span class="val good">0.91</span></div>
+                <div class="signal-row new"><span class="attr">siteRadius</span><span class="val good">0.12</span></div>
+                <div class="signal-row new"><span class="attr">hostAge</span><span class="val good">11 years</span></div>
+                <div class="signal-row new"><span class="attr">unauthoritativeNew</span><span class="val good">false</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">04</div>
+            <div class="stage-node-label">Site-Level<br>Inheritance</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">04</div>
+              <h3 class="stage-title">The page inherits sitewide trust.</h3>
+              <div class="stage-system">SYSTEM · NSR (Normalized Site Rank)</div>
+              <p class="stage-narrative">"Every page inherits the trust, focus, and age of its parent domain.
+                This is where 'site-level signals compound' actually happens."</p>
+              <p class="stage-detail">A 11-year-old domain that stays tightly focused on plumbing carries a
+                strong topical authority signal. Our example page benefits from siteAuthority of 58, a
+                siteFocusScore of 0.91 (very focused), and a low siteRadius (low topical drift).</p>
+              <div class="stage-signals-applied">
+                <div class="label">Signals applied to this page</div>
+                <ul>
+                  <li>siteAuthority — sitewide quality score</li>
+                  <li>siteFocusScore — topical concentration</li>
+                  <li>siteRadius — drift from core topic</li>
+                  <li>hostAge — domain seasoning</li>
+                  <li>NSR baseline — predictedDefaultNsr</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> A great page on a weak or sprawling site
+                will underperform. A decent page on a focused, established site outperforms its content. Site
+                strategy is page strategy.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 05: INDEXED -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status indexed">Indexed</div>
+                <div class="page-card-step">05 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Index Payload Complete</div>
+                <div class="signal-row"><span class="attr">QualityNsrPQData</span><span class="val">stored</span></div>
+                <div class="signal-row"><span class="attr">CompressedQualitySignals</span><span class="val">packed</span></div>
+                <div class="signal-row"><span class="attr">contentEffort</span><span class="val">7.2</span></div>
+                <div class="signal-row"><span class="attr">siteAuthority</span><span class="val">58</span></div>
+                <div class="signal-row"><span class="attr">topicEmbedding</span><span class="val">v3.7</span></div>
+                <div class="signal-row new"><span class="attr">index_status</span><span class="val good">eligible</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">05</div>
+            <div class="stage-node-label">Indexed</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">05</div>
+              <h3 class="stage-title">The page is now live in the index.</h3>
+              <div class="stage-system">SYSTEM · Index storage · QualityNsrPQData · CompressedQualitySignals</div>
+              <p class="stage-narrative">"All static features are computed, packed, and stored. The page is
+                eligible to be retrieved when a matching query arrives — possibly seconds from now, possibly
+                months."</p>
+              <p class="stage-detail">The page now lives in Google's index with a complete payload of
+                pre-computed signals. The QualityNsrPQData structure holds the page-quality model output. The
+                CompressedQualitySignals bundle packages everything for fast retrieval at query time.</p>
+              <div class="stage-signals-applied">
+                <div class="label">Index state</div>
+                <ul>
+                  <li>QualityNsrPQData populated</li>
+                  <li>CompressedQualitySignals stored</li>
+                  <li>Page eligible for retrieval</li>
+                  <li>Waits for a query to match</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> By the time a query arrives, your page's
+                fate is already 70% decided. The work happens here, not at query time.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ====================================================
+     ACT II — SERVING
+     ==================================================== -->
+<div class="act-wrap">
+  <div class="act-header">
+    <div class="container">
+      <div class="act-header-inner reveal">
+        <div class="act-header-num">II</div>
+        <div class="act-header-title">
+          <span class="kicker">Act Two</span>
+          <h2>Serving.</h2>
+          <p class="act-blurb">A user types a query. From here, everything happens in roughly 200 milliseconds.
+            Five systems decide where our page lands.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="stages">
+    <div class="spine-container">
+      <div class="spine"></div>
+
+      <!-- STAGE 06: QUERY + RETRIEVAL -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status candidate">Candidate</div>
+                <div class="page-card-step">06 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Query · "water heater repair cleveland"</div>
+                <div class="signal-row new"><span class="attr">query_intent</span><span class="val">local + commercial</span></div>
+                <div class="signal-row new"><span class="attr">topicality_match</span><span class="val good">strong</span></div>
+                <div class="signal-row new"><span class="attr">candidate_pool</span><span class="val">~1,000 URLs</span></div>
+                <div class="signal-row"><span class="attr">our_status</span><span class="val good">in candidate set</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">06</div>
+            <div class="stage-node-label">Query +<br>Retrieval</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">06</div>
+              <h3 class="stage-title">A user searches. Candidates are pulled.</h3>
+              <div class="stage-system">SYSTEM · Query parser + Retrieval</div>
+              <p class="stage-narrative">"Someone in Cleveland searches 'water heater repair cleveland.' The
+                query is parsed, intent classified, and ~1,000 candidate URLs are pulled from the index."</p>
+              <p class="stage-detail">Query parsing identifies intent (this is local-commercial), expands
+                synonyms, and pulls candidate documents from the index based on topicality. Our page makes the
+                candidate set because its topicEmbedding matches the query embedding strongly.</p>
+              <div class="stage-signals-applied">
+                <div class="label">What happens here</div>
+                <ul>
+                  <li>Query parsed, intent classified</li>
+                  <li>Synonyms and entities expanded</li>
+                  <li>~1,000 candidates pulled from index</li>
+                  <li>Our page enters the candidate pool</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> If you don't match the intent strongly
+                enough in the embedding space, you never enter the candidate pool. No amount of authority
+                helps if you fail retrieval.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 07: BASE SCORING -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status scored">Base Scored</div>
+                <div class="page-card-step">07 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Top-Level Signals</div>
+                <div class="signal-row new"><span class="attr">Q* (Quality)</span><span class="val good">7.4</span></div>
+                <div class="signal-row new"><span class="attr">P* (Popularity)</span><span class="val">6.1</span></div>
+                <div class="signal-row new"><span class="attr">T* (Topicality)</span><span class="val good">8.2</span></div>
+                <div class="signal-row new"><span class="attr">titlematchScore</span><span class="val good">0.89</span></div>
+              </div>
+              <div class="rank-callout">
+                <div class="rank-label">Initial Rank</div>
+                <div class="rank-value">#14</div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">07</div>
+            <div class="stage-node-label">Base<br>Scoring</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">07</div>
+              <h3 class="stage-title">Mustang scores the candidates.</h3>
+              <div class="stage-system">SYSTEM · Mustang + Ascorer</div>
+              <p class="stage-narrative">"The primary ranker combines Q*, P*, and T* into a base score. Every
+                candidate is ranked. Our page lands at #14 — solid but not great."</p>
+              <p class="stage-detail">Ascorer combines the page-level signals (contentEffort, pageQuality),
+                site-level signals (siteAuthority, siteFocusScore), and query-dependent signals
+                (titlematchScore, body match) into the three top-level numbers. The base ranker has no
+                knowledge of how users have historically responded.</p>
+              <div class="stage-signals-applied">
+                <div class="label">Combined into base score</div>
+                <ul>
+                  <li>Q* — from pageQuality, contentEffort, siteAuthority</li>
+                  <li>P* — from link signals and historical popularity</li>
+                  <li>T* — from titlematchScore, body match, anchors</li>
+                  <li>Initial rank assigned: #14</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> If your fundamentals are weak — title, body,
+                authority — you don't make it past this stage. Twiddlers and NavBoost can adjust, but they
+                can't rescue a poor base score.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 08: NAVBOOST -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status boosted">Re-Ranked</div>
+                <div class="page-card-step">08 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">13-Month Click History</div>
+                <div class="signal-row new good"><span class="attr">goodClicks</span><span class="val">47</span></div>
+                <div class="signal-row new bad"><span class="attr">badClicks</span><span class="val">8</span></div>
+                <div class="signal-row new"><span class="attr">lastLongestClicks</span><span class="val good">4:32</span></div>
+                <div class="signal-row new"><span class="attr">click_satisfaction</span><span class="val good">strong</span></div>
+              </div>
+              <div class="rank-callout">
+                <div class="rank-label">Adjusted Rank</div>
+                <div class="rank-value">#6</div>
+                <div class="rank-change">↑ +8 positions</div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">08</div>
+            <div class="stage-node-label">NavBoost<br>Re-rank</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">08</div>
+              <h3 class="stage-title">NavBoost adjusts using click history.</h3>
+              <div class="stage-system">SYSTEM · NavBoost (13-month rolling click table)</div>
+              <p class="stage-narrative">"NavBoost consults its giant lookup table. Over the past 13 months,
+                this URL has 47 goodClicks and only 8 badClicks for this query. Users like it. Boost."</p>
+              <p class="stage-detail">NavBoost isn't a model — it's a lookup table of click behavior. For every
+                URL/query pair it has data on, it can answer: do users click this? Do they stay? Or do they
+                bounce back to the SERP? Our page has accumulated strong satisfaction signals over time and
+                jumps eight positions.</p>
+              <div class="stage-signals-applied">
+                <div class="label">Signals applied</div>
+                <ul>
+                  <li>goodClicks vs badClicks ratio (47 vs 8)</li>
+                  <li>lastLongestClicks (4:32 dwell)</li>
+                  <li>Aggregate satisfaction strong</li>
+                  <li>Rank adjusted from #14 → #6</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> This is the single most important
+                adjustment in the pipeline. Real users have voted with their clicks, and Google trusts that
+                vote more than almost anything else.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 09: TWIDDLERS -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status boosted">Twiddled</div>
+                <div class="page-card-step">09 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Boosts Fired</div>
+                <div class="signal-row new boost"><span class="attr">QualityBoost</span><span class="val">+1</span></div>
+                <div class="signal-row new boost"><span class="attr">LocalRelevanceBoost</span><span class="val">+1</span></div>
+                <div class="signal-row"><span class="attr">FreshnessTwiddler</span><span class="val">no fire</span></div>
+              </div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Demotions Checked</div>
+                <div class="signal-row new good"><span class="attr">navDemotion</span><span class="val">no trigger</span></div>
+                <div class="signal-row new good"><span class="attr">anchorMismatchDemotion</span><span class="val">no trigger</span></div>
+                <div class="signal-row new good"><span class="attr">exactMatchDomainDemotion</span><span class="val">no trigger</span></div>
+              </div>
+              <div class="rank-callout">
+                <div class="rank-label">Final Rank</div>
+                <div class="rank-value final">#4</div>
+                <div class="rank-change">↑ +2 positions</div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">09</div>
+            <div class="stage-node-label">Twiddlers</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">09</div>
+              <h3 class="stage-title">Boosts fire. Demotions are checked.</h3>
+              <div class="stage-system">SYSTEM · Twiddler framework</div>
+              <p class="stage-narrative">"The Twiddler layer runs. QualityBoost fires because contentEffort is
+                high. LocalRelevanceBoost fires because the page's geo signals match the query. No demotion
+                conditions trigger."</p>
+              <p class="stage-detail">Twiddlers are modular re-ranking functions. Some boost, some demote.
+                Different Twiddlers fire for different queries — FreshnessTwiddler doesn't fire here because
+                the query isn't time-sensitive. Crucially, every demotion check runs: no anchor mismatch, no
+                navDemotion (the page has good UX), no EMD demotion.</p>
+              <div class="stage-signals-applied">
+                <div class="label">Final adjustments</div>
+                <ul>
+                  <li>QualityBoost: +1 position</li>
+                  <li>LocalRelevanceBoost: +1 position</li>
+                  <li>All demotion checks passed</li>
+                  <li>Final rank locked in at #4</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> Half the job is avoiding demotions.
+                Over-optimized anchors, thin reviews, slow UX, mismatched geo — any of these triggers a
+                demotion that wipes out gains from elsewhere.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 10: SERP ASSEMBLY -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status live">Live on SERP</div>
+                <div class="page-card-step">10 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">SERP Composition</div>
+                <div class="signal-row"><span class="attr">ads_above</span><span class="val">3</span></div>
+                <div class="signal-row"><span class="attr">local_pack</span><span class="val">present</span></div>
+                <div class="signal-row"><span class="attr">featured_snippet</span><span class="val">other URL</span></div>
+                <div class="signal-row new"><span class="attr">our_position</span><span class="val good">organic #4</span></div>
+                <div class="signal-row new"><span class="attr">above_fold</span><span class="val good">yes</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">10</div>
+            <div class="stage-node-label">SERP<br>Assembly</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">10</div>
+              <h3 class="stage-title">Tangram builds the SERP.</h3>
+              <div class="stage-system">SYSTEM · Tangram (SERP assembly)</div>
+              <p class="stage-narrative">"Tangram composes the final page: 3 ads, a local pack with map, a
+                featured snippet from a different URL, then the organic results. Our page renders at organic
+                position #4 — above the fold."</p>
+              <p class="stage-detail">The SERP isn't just a list of organic results — it's a composed page
+                with ads, local packs, featured snippets, knowledge panels, and AI overviews stitched
+                together. Tangram makes the layout decisions. Our page lands at organic #4, which puts it
+                above the fold on most screens.</p>
+              <div class="stage-signals-applied">
+                <div class="label">SERP rendered</div>
+                <ul>
+                  <li>Ads, local pack, organic stitched together</li>
+                  <li>Our page at organic #4</li>
+                  <li>Above the fold on standard viewport</li>
+                  <li>User sees the result</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> Even a strong organic rank can be buried by
+                SERP features. Strategy has to account for the layout above you, not just your position.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ====================================================
+     ACT III — FEEDBACK
+     ==================================================== -->
+<div class="act-wrap">
+  <div class="act-header">
+    <div class="container">
+      <div class="act-header-inner reveal">
+        <div class="act-header-num">III</div>
+        <div class="act-header-title">
+          <span class="kicker">Act Three</span>
+          <h2>Feedback.</h2>
+          <p class="act-blurb">The pipeline doesn't end at display. What the user does next gets logged,
+            aggregated, and fed back into NavBoost — shaping the next query's outcome.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="stages">
+    <div class="spine-container">
+      <div class="spine"></div>
+
+      <!-- STAGE 11: FEEDBACK -->
+      <div class="stage reveal">
+        <div class="stage-inner">
+          <div class="stage-page-side">
+            <div class="stage-page-card">
+              <div class="page-card-header">
+                <div class="page-card-status feedback">Logged</div>
+                <div class="page-card-step">11 / 11</div>
+              </div>
+              <div class="page-card-url">/water-heater-repair-cleveland</div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">User Behavior Captured</div>
+                <div class="signal-row new good"><span class="attr">clicked</span><span class="val">true</span></div>
+                <div class="signal-row new good"><span class="attr">dwell_time</span><span class="val">3:47</span></div>
+                <div class="signal-row new good"><span class="attr">return_to_serp</span><span class="val">no</span></div>
+                <div class="signal-row new good"><span class="attr">click_classification</span><span class="val">goodClick</span></div>
+              </div>
+              <div class="page-card-section">
+                <div class="page-card-section-label">Feedback to NavBoost</div>
+                <div class="signal-row"><span class="attr">goodClicks</span><span class="val">47 → 48</span></div>
+                <div class="signal-row"><span class="attr">lastLongestClicks</span><span class="val">refreshed</span></div>
+                <div class="signal-row"><span class="attr">next_query_weight</span><span class="val good">↑ slightly</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="stage-node">
+            <div class="stage-node-circle">11</div>
+            <div class="stage-node-label">Feedback<br>Loop</div>
+          </div>
+          <div class="stage-detail-side">
+            <div class="stage-detail-card">
+              <div class="stage-stage-num">11</div>
+              <h3 class="stage-title">The system learns. The next query benefits.</h3>
+              <div class="stage-system">SYSTEM · NavBoost feedback ingestion</div>
+              <p class="stage-narrative">"The user clicks our result. They stay 3:47 reading. They don't come
+                back to the SERP — they call the business instead. This is a textbook goodClick."</p>
+              <p class="stage-detail">Every click is logged with its full context: which query, which URL,
+                dwell time, whether they returned to the SERP, which other results they tried, what they
+                eventually settled on. The data feeds back into NavBoost's lookup table. The next time someone
+                searches "water heater repair cleveland," our page's signal is incrementally stronger.</p>
+              <div class="stage-signals-applied">
+                <div class="label">What gets fed back</div>
+                <ul>
+                  <li>goodClick / badClick classification</li>
+                  <li>Dwell time (lastLongestClicks)</li>
+                  <li>Return-to-SERP behavior</li>
+                  <li>Aggregated into the 13-month rolling window</li>
+                </ul>
+              </div>
+              <p class="stage-why"><strong>Why it matters:</strong> Rankings are a feedback loop, not a snapshot.
+                Today's user experience becomes tomorrow's ranking signal. This is why post-click matters more
+                than people realize.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feedback loop callout -->
+  <div class="container">
+    <div class="feedback-loop reveal">
+      <span class="kicker">The Loop</span>
+      <h3>This is why the pipeline is a <em>circle</em>, not a line.</h3>
+      <p>Every search result becomes a small experiment. Did users like it? The system updates. Did they
+        bounce? The system updates. Multiply that across billions of queries per day, and you have a search
+        engine that learns from real human behavior — at a scale no team of editors could ever match. The
+        page you optimize today is competing not just against other pages, but against the historical click
+        record of every page that ever served this query.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TAKEAWAY ============ -->
+<section class="takeaway">
+  <div class="container">
+    <span class="kicker">What the Journey Teaches Us</span>
+    <p class="takeaway-quote">
+      A page's fate isn't decided at query time. <em>It's decided in three places:</em>
+      what you computed at indexing, what users did the last time it ranked, and what
+      can be triggered to demote it.
+    </p>
+
+    <div class="takeaway-lessons">
+      <div class="lesson">
+        <div class="lesson-num">Lesson 01 · Ingestion</div>
+        <p class="lesson-text">By the time the query arrives, your fate is 70% decided. Win on
+          contentEffort, siteAuthority, and topical focus — at index time.</p>
+      </div>
+      <div class="lesson">
+        <div class="lesson-num">Lesson 02 · Serving</div>
+        <p class="lesson-text">NavBoost is the single biggest adjustment in the pipeline. Real user clicks
+          beat almost every other signal — for better or worse.</p>
+      </div>
+      <div class="lesson">
+        <div class="lesson-num">Lesson 03 · Feedback</div>
+        <p class="lesson-text">Post-click is part of SEO. Dwell, satisfaction, no-return — these
+          aren't soft factors. They become tomorrow's ranking signal.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-mark">Sixth City Marketing · Internal Training</div>
+      <div class="footer-meta">Sources: DOJ v. Google (2023–2025) · Content Warehouse API Leak (May 2024)</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const progressBar = document.getElementById('scrollProgress');
+  function updateProgress() {
+    const scrolled = window.scrollY;
+    const total = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = total > 0 ? (scrolled / total) * 100 : 0;
+    progressBar.style.width = pct + '%';
+  }
+  window.addEventListener('scroll', updateProgress, { passive: true });
+  updateProgress();
+
+  const reveals = document.querySelectorAll('.reveal, .stage');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+  reveals.forEach((el) => observer.observe(el));
+</script>
+</body>
+</html>
